@@ -180,24 +180,33 @@ if [ "$PROBE_OK" -ne 1 ]; then
 fi
 
 PORT=${FORGE_DISCORD_PORT}
+if [ "${FORCE_HTTP:-false}" = "true" ]; then
+    PROTO="http"
+else
+    PROTO="https"
+fi
 
 echo -e "${GREEN}${BOLD}  ========================================${NC}"
 echo -e "${GREEN}${BOLD}    Forge Discord is LIVE on port ${PORT}${NC}"
 echo -e "${GREEN}${BOLD}  ========================================${NC}"
 echo ""
-echo "  Local:   https://localhost:${PORT}"
-echo "  LAN:     https://YOUR_LOCAL_IP:${PORT}"
-echo "  Remote:  https://YOUR_PUBLIC_IP:${PORT}"
+echo "  Local:   ${PROTO}://127.0.0.1:${PORT}"
+echo "  LAN:     ${PROTO}://YOUR_LOCAL_IP:${PORT}"
+echo "  Remote:  ${PROTO}://YOUR_PUBLIC_IP:${PORT}"
 echo ""
-echo "  First time? Browser will show a certificate warning."
-echo "  Click 'Advanced' → 'Proceed' (self-signed cert)."
-echo ""
+if [ "$PROTO" = "https" ]; then
+    echo "  First time? Browser will show a certificate warning."
+    echo "  Click 'Advanced' → 'Proceed' (self-signed cert)."
+    echo ""
+fi
 
 # ── Open browser (platform-specific) ──────────────────────
-if command -v xdg-open &> /dev/null; then
-    xdg-open "https://localhost:${PORT}" 2>/dev/null &
-elif command -v open &> /dev/null; then
-    open "https://localhost:${PORT}" 2>/dev/null &
+if [ "${NO_OPEN:-false}" != "true" ]; then
+    if command -v xdg-open &> /dev/null; then
+        xdg-open "${PROTO}://127.0.0.1:${PORT}" 2>/dev/null &
+    elif command -v open &> /dev/null; then
+        open "${PROTO}://127.0.0.1:${PORT}" 2>/dev/null &
+    fi
 fi
 
 echo "  Press Ctrl+C to stop the server."
