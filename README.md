@@ -2,6 +2,8 @@
 
 # ⬡ FORGE DISCORD
 
+**Live Website & Downloads:** [https://forge-discord-website.vercel.app](https://forge-discord-website.vercel.app)
+
 **A private Discord alternative that runs on your own machine.** No cloud, no company
 account, no telemetry, no paid tier. Free forever.
 
