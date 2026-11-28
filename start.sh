@@ -69,13 +69,17 @@ elif [ package-lock.json -nt node_modules/.package-lock.json ]; then
     echo ""
 fi
 
-# ── Functional gate: the version number matters less than whether the
-#    native module actually loads on THIS node. Same check the Windows
-#    launcher uses. A load failure gets one rebuild attempt first.
-if ! node -e "require('better-sqlite3')" &> /dev/null; then
+# ── Functional gate: verify better-sqlite3 actually opens an in-memory DB
+#    (require() alone does not load the native .node addon).
+if ! node -e "const D=require('better-sqlite3'); new D(':memory:').close()" &> /dev/null; then
     echo -e "${YELLOW}  [!] better-sqlite3 failed to load on Node $(node -v), rebuilding...${NC}"
-    npm rebuild better-sqlite3 || true
-    if ! node -e "require('better-sqlite3')" &> /dev/null; then
+    NODE_CELLAR_DIR="$(dirname "$(dirname "$(command -v node)")")"
+    if [ -d "$NODE_CELLAR_DIR/include/node" ]; then
+        npm_config_nodedir="$NODE_CELLAR_DIR" npm rebuild better-sqlite3 || true
+    else
+        npm rebuild better-sqlite3 || true
+    fi
+    if ! node -e "const D=require('better-sqlite3'); new D(':memory:').close()" &> /dev/null; then
         echo -e "${RED}  [ERROR] better-sqlite3 cannot load on Node $(node -v).${NC}"
         echo "  Fix options:"
         echo "    - Install Node 26 LTS (https://nodejs.org/), or"
@@ -117,9 +121,9 @@ elif [ ! -f "$FORGE_DISCORD_DATA/certs/cert.pem" ]; then
     echo ""
 fi
 
-# ── Read PORT from .env (default 3000) ─────────────────────
+# ── Read PORT from .env (default 3000) unless explicitly passed in env ──
 FORGE_DISCORD_PORT="${PORT:-3000}"
-if [ -f "$FORGE_DISCORD_DATA/.env" ]; then
+if [ -z "${PORT:-}" ] && [ -f "$FORGE_DISCORD_DATA/.env" ]; then
     ENV_PORT=$(grep -E '^PORT=' "$FORGE_DISCORD_DATA/.env" 2>/dev/null | head -1 | cut -d= -f2)
     if [ -n "$ENV_PORT" ]; then
         FORGE_DISCORD_PORT="$ENV_PORT"
