@@ -1,0 +1,48 @@
+apiVersion: zeabur.com/v1
+kind: Template
+metadata:
+  name: Forge Discord
+spec:
+  description: "Self-hosted private chat: your server, your rules. No cloud. No tracking. Free forever."
+  icon: https://raw.githubusercontent.com/lokesh/forge-discord/main/forge-discord/assets/icon.png
+  tags:
+    - Chat
+    - Self-hosted
+    - Communication
+  variables:
+    - key: FORGE_DISCORD_DOMAIN
+      type: DOMAIN
+      name: Domain
+      description: What domain do you want for your Forge Discord server?
+  readme: |-
+    # Forge Discord: Private Chat
+
+    Self-hosted Discord alternative. Run it on your own infrastructure.
+    Register with username `admin` to become the server owner.
+
+    **Data persists** in the `/data` volume (database, uploads, certs, config).
+  services:
+    - name: Forge Discord
+      template: PREBUILT
+      domainKey: FORGE_DISCORD_DOMAIN
+      spec:
+        source:
+          image: ghcr.io/ancsemi/forge-discord:latest
+        ports:
+          - id: web
+            port: 3000
+            type: HTTP
+        volumes:
+          - id: data
+            dir: /data
+        env:
+          PORT:
+            default: "3000"
+          HOST:
+            default: "0.0.0.0"
+          NODE_ENV:
+            default: "production"
+          FORGE_DISCORD_DATA_DIR:
+            default: "/data"
+          FORCE_HTTP:
+            default: "true"

@@ -1,0 +1,49 @@
+name: Attach release tarball
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  tarball:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create tarball with fixed directory name
+        run: |
+          # Re-pack the repo into forge-discord/ so the path never changes between versions
+          mkdir -p /tmp/forge-discord
+          rsync -a --exclude='.git' . /tmp/forge-discord/
+          tar -czf forge-discord.tar.gz -C /tmp forge-discord
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            forge-discord.tar.gz \
+            website/downloads/Forge-Discord-macOS.pkg \
+            website/downloads/Forge-Discord-macOS.zip \
+            --clobber
+
+  macos-dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build macOS DMG
+        run: |
+          mkdir -p /tmp/forge-dmg
+          unzip -q website/downloads/Forge-Discord-macOS.zip -d /tmp/forge-dmg
+          rm -rf /tmp/forge-dmg/__MACOSX
+          ln -s /Applications /tmp/forge-dmg/Applications
+          hdiutil create -volname "Forge Discord" -srcfolder /tmp/forge-dmg -ov -format UDZO Forge-Discord-macOS.dmg
+
+      - name: Upload macOS DMG to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" Forge-Discord-macOS.dmg --clobber

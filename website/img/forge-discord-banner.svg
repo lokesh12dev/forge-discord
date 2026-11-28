@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-label="Forge Discord Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D0B14"/>
+      <stop offset="50%" stop-color="#17122B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="22%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="30%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="50%" stop-color="#7C5CFF"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="textGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#E2DCFF"/>
+      <stop offset="100%" stop-color="#A5F3FC"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="380" rx="18" fill="url(#bg)"/>
+  <rect width="1280" height="380" rx="18" fill="url(#grid)"/>
+  <rect width="1280" height="380" rx="18" fill="url(#glow1)"/>
+  <rect width="1280" height="380" rx="18" fill="url(#glow2)"/>
+  <rect x="1" y="1" width="1278" height="378" rx="17" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+
+  <g transform="translate(110, 95)">
+    <polygon points="95,6 172,50 172,138 95,182 18,138 18,50" fill="#181230" stroke="url(#hexGrad)" stroke-width="8" stroke-linejoin="round"/>
+    <polygon points="95,30 150,62 150,126 95,158 40,126 40,62" fill="none" stroke="#A78BFA" stroke-opacity="0.35" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M72 68 H122 V82 H88 V94 H116 V108 H88 V128 H72 Z" fill="url(#hexGrad)"/>
+  </g>
+
+  <text x="330" y="155" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="-1.5" fill="url(#textGrad)">FORGE DISCORD</text>
+  <text x="332" y="200" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" fill="#B8B2D4">Private, Self-Hosted Voice, Chat &amp; Streaming — Your Server, Your Rules</text>
+
+  <g transform="translate(332, 232)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600">
+    <rect x="0" y="0" width="150" height="34" rx="8" fill="#231D3F" stroke="#7C5CFF" stroke-opacity="0.55"/>
+    <text x="75" y="22" text-anchor="middle" fill="#E9E4FF">macOS .pkg/.zip</text>
+
+    <rect x="164" y="0" width="136" height="34" rx="8" fill="#172A2B" stroke="#2DD4BF" stroke-opacity="0.5"/>
+    <text x="232" y="22" text-anchor="middle" fill="#99F6E4">Android .apk</text>
+
+    <rect x="314" y="0" width="144" height="34" rx="8" fill="#1C2338" stroke="#38BDF8" stroke-opacity="0.45"/>
+    <text x="386" y="22" text-anchor="middle" fill="#BAE6FD">E2E Encrypted</text>
+
+    <rect x="472" y="0" width="132" height="34" rx="8" fill="#241E38" stroke="#A78BFA" stroke-opacity="0.45"/>
+    <text x="538" y="22" text-anchor="middle" fill="#DDD6FE">Zero Telemetry</text>
+  </g>
+
+  <g transform="translate(332, 294)">
+    <text x="0" y="20" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#8F88B0">
+      Self-Hosted Private Chat, Voice &amp; Streaming  •  AGPL-3.0 Open Source
+    </text>
+  </g>
+</svg>

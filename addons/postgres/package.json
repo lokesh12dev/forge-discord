@@ -1,0 +1,9 @@
+{
+  "name": "forge-discord-postgres-addon",
+  "private": true,
+  "description": "PostgreSQL's pg client, installed into the data folder only when FORGE_DISCORD_DATABASE_URL selects PostgreSQL.",
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

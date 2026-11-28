@@ -1,0 +1,49 @@
+node_modules/
+forge-discord.db
+forge-discord.db-shm
+forge-discord.db-wal
+.env
+certs/
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Data directory (should never be in the project, but just in case)
+uploads/
+
+# OS junk
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Editor
+.vscode/
+*.swp
+*.swo
+*~
+.vs/
+
+# Flash game ROMs (optional download  not shipped with Forge Discord)
+public/games/roms/*.swf
+
+
+# Firebase service account keys (never commit these)
+*adminsdk*.json
+*service-account*.json
+*firebase-admin*.json
+
+# Push relay runtime files
+forge-discord-push-relay/node_modules/
+forge-discord-push-relay/functions/node_modules/
+forge-discord-push-relay/.env
+forge-discord-push-relay/functions/service-account.json
+
+# Docker Compose override (local per-deployment config)
+docker-compose.override.yml
+
+# Build artifacts
+dist/
+backups/
+checklist-*.md
+config/
+# Local tool settings can hold commands with passwords; never commit them
+.claude/

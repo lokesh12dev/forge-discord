@@ -1,0 +1,54 @@
+name: Build Forge Discord Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-android-apk.yml'
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android APK
+        working-directory: android-app
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK artifact
+        run: cp android-app/app/build/outputs/apk/release/app-release-unsigned.apk Forge-Discord-Android.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-Discord-Android-APK
+          path: Forge-Discord-Android.apk
+
+      - name: Attach APK and macOS packages to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Forge-Discord-Android.apk
+            website/downloads/Forge-Discord-macOS.pkg
+            website/downloads/Forge-Discord-macOS.zip

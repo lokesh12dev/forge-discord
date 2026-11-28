@@ -1,0 +1,171 @@
+'use strict';
+
+// Reactions across the Ferry bridge.
+//
+// Discord to Forge Discord: a reaction on a bridged Discord message shows on its
+// Forge Discord copy, under the Discord person's name. Discord people have no Forge Discord
+// account, so their reactions are kept here rather than in `reactions`, and
+// are added to the list every time a message's reactions are sent.
+//
+// Forge Discord to Discord: Discord lets the bot react only as itself, once per
+// emoji. So the bot puts an emoji on the Discord message while someone on
+// Forge Discord who may use Ferry has reacted with it, and takes it off when the last
+// of them takes theirs back. Discord shows a count of one for it, whoever and
+// however many reacted on Forge Discord.
+//
+// Which Discord message a Forge Discord message is comes from ferry_message_map
+// (src/ferryReplies.js), so only messages Ferry carried take part.
+
+const { listReactions } = require('./db/messageReactions');
+const { NAMED_EMOJI_RE: NAMED } = require('./builtinEmojis');
+
+const SNOWFLAKE = /^\d{5,25}$/;
+const MAX_NAME = 80;
+const MARK = ' (Discord)';
+
+function ensureSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ferry_reactions (
+      message_id      INTEGER NOT NULL,
+      emoji           TEXT    NOT NULL,
+      discord_user_id TEXT    NOT NULL,
+      name            TEXT    NOT NULL,
+      created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (message_id, emoji, discord_user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_ferry_reactions_message ON ferry_reactions (message_id);
+  `);
+  // Reactions on messages deleted since the last start go with them.
+  db.prepare('DELETE FROM ferry_reactions WHERE message_id NOT IN (SELECT id FROM messages)').run();
+}
+
+// ── Reading ───────────────────────────────────────────────────
+
+function discordRows(db, messageIds) {
+  if (!messageIds.length) return [];
+  const ph = messageIds.map(() => '?').join(',');
+  return db.prepare(`SELECT message_id, emoji, discord_user_id, name FROM ferry_reactions
+    WHERE message_id IN (${ph}) ORDER BY created_at, rowid`).all(...messageIds);
+}
+
+const asEntry = (r) => ({ emoji: r.emoji, user_id: `discord:${r.discord_user_id}`, username: r.name + MARK });
+
+/** Adds the Discord reactions to a map of message id -> reaction list. */
+function mergeInto(db, messageIds, reactionMap) {
+  try {
+    for (const r of discordRows(db, messageIds)) {
+      if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
+      reactionMap.get(r.message_id).push(asEntry(r));
+    }
+  } catch (err) {
+    // Forge Discord's own reactions still show; only the Discord ones are missing.
+    console.warn('[ferry] could not read Discord reactions:', err.message);
+  }
+  return reactionMap;
+}
+
+/** Every reaction on one message, Forge Discord's and Discord's, as clients get them. */
+function listFor(db, messageId) {
+  const list = listReactions(db, messageId);
+  return mergeInto(db, [messageId], new Map([[messageId, list]])).get(messageId);
+}
+
+// ── Discord to Forge Discord ──────────────────────────────────────────
+
+// The Forge Discord copies of a Discord message, in channels whose pairing carries
+// Discord into Forge Discord.
+function forgeDiscordCopies(db, discordMessageId) {
+  return db.prepare(`
+    SELECT DISTINCT m.id, m.channel_id, c.code FROM messages m
+    JOIN channels c ON c.id = m.channel_id
+    WHERE m.id IN (SELECT forge_discord_message_id FROM ferry_message_map WHERE discord_message_id = ?
+                   UNION SELECT id FROM messages WHERE discord_message_id = ?)
+      AND EXISTS (SELECT 1 FROM ferry_links f WHERE f.channel_id = m.channel_id AND f.is_active = 1
+                  AND f.direction IN ('both', 'to_forge-discord'))
+  `).all(discordMessageId, discordMessageId);
+}
+
+// A Discord emoji as Forge Discord writes it: Unicode as is, a custom one as :name:
+// when this server has a custom emoji by that name, otherwise null.
+function forgeDiscordEmojiFor(db, emoji, isUsableEmoji) {
+  if (!emoji) return null;
+  if (!emoji.id) return emoji.name && isUsableEmoji(db, emoji.name) ? emoji.name : null;
+  const named = `:${String(emoji.name || '')}:`;
+  return NAMED.test(named) && isUsableEmoji(db, named) ? named : null;
+}
+
+function reactorName(d) {
+  const m = d.member || {};
+  const u = m.user || {};
+  const name = String(m.nick || u.global_name || u.username || 'Discord user').replace(/[\r\n]+/g, ' ').trim();
+  return name.slice(0, MAX_NAME) || 'Discord user';
+}
+
+/**
+ * Applies one gateway reaction event. kind is 'add', 'remove', 'remove_all'
+ * or 'remove_emoji'. Returns the Forge Discord messages that changed, each with its
+ * new reaction list, for the caller to send to the channel.
+ */
+function fromDiscord(db, kind, d, { botId = null, isUsableEmoji }) {
+  if (!d || !SNOWFLAKE.test(String(d.message_id || ''))) return [];
+  if ((kind === 'add' || kind === 'remove') && (!SNOWFLAKE.test(String(d.user_id || '')) || d.user_id === botId)) return [];
+  const copies = forgeDiscordCopies(db, String(d.message_id));
+  if (!copies.length) return [];
+  const emoji = kind === 'remove_all' ? null : forgeDiscordEmojiFor(db, d.emoji, isUsableEmoji);
+  if (kind !== 'remove_all' && !emoji) return [];
+
+  const changed = [];
+  for (const m of copies) {
+    let n = 0;
+    if (kind === 'add') {
+      n = db.prepare('INSERT OR IGNORE INTO ferry_reactions (message_id, emoji, discord_user_id, name) VALUES (?, ?, ?, ?)')
+        .run(m.id, emoji, String(d.user_id), reactorName(d)).changes;
+    } else if (kind === 'remove') {
+      n = db.prepare('DELETE FROM ferry_reactions WHERE message_id = ? AND emoji = ? AND discord_user_id = ?')
+        .run(m.id, emoji, String(d.user_id)).changes;
+    } else if (kind === 'remove_emoji') {
+      n = db.prepare('DELETE FROM ferry_reactions WHERE message_id = ? AND emoji = ?').run(m.id, emoji).changes;
+    } else {
+      n = db.prepare('DELETE FROM ferry_reactions WHERE message_id = ?').run(m.id).changes;
+    }
+    if (n) changed.push({ messageId: m.id, channelCode: m.code, reactions: listFor(db, m.id) });
+  }
+  return changed;
+}
+
+// ── Forge Discord to Discord ──────────────────────────────────────────
+
+// A Forge Discord emoji as Discord's reaction API takes it, or null when the Discord
+// server has nothing to match it: Unicode as is, :name: as the guild's own
+// emote of that name.
+function discordEmojiFor(emoji, guildEmojis) {
+  const m = NAMED.exec(String(emoji || ''));
+  if (!m) return encodeURIComponent(emoji);
+  const e = guildEmojis && guildEmojis.get(m[1].toLowerCase());
+  return e ? encodeURIComponent(`${e.name}:${e.id}`) : null;
+}
+
+// The Discord messages a Forge Discord message went out as (or came from), in
+// pairings that carry Forge Discord out to Discord.
+function discordCopies(db, forgeDiscordMessageId) {
+  return db.prepare(`
+    SELECT DISTINCT f.discord_message_id, f.discord_channel_id, l.guild_id FROM ferry_message_map f
+    JOIN messages m ON m.id = f.forge_discord_message_id
+    JOIN ferry_links l ON l.channel_id = m.channel_id AND l.is_active = 1 AND l.direction IN ('both', 'to_discord')
+    WHERE f.forge_discord_message_id = ?
+  `).all(forgeDiscordMessageId);
+}
+
+/**
+ * Whether the bot's reaction for this emoji should be on the Discord copy:
+ * someone on Forge Discord who may use Ferry in this channel has reacted with it.
+ */
+function botShouldReact(db, forgeDiscordMessageId, emoji, mayUseFerry) {
+  const reactors = db.prepare('SELECT user_id FROM reactions WHERE message_id = ? AND emoji = ?').all(forgeDiscordMessageId, emoji);
+  return reactors.some(r => mayUseFerry(r.user_id));
+}
+
+module.exports = {
+  ensureSchema, mergeInto, listFor, fromDiscord, forgeDiscordEmojiFor, reactorName,
+  discordEmojiFor, discordCopies, botShouldReact,
+};

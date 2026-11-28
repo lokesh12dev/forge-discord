@@ -1,0 +1,95 @@
+# ── Forge Discord + Traefik + TURN ───────────────────────────────
+# Quick start:  docker compose up -d
+# Stop:         docker compose down
+# Logs:         docker compose logs -f
+#
+# Before first run:  docker network create proxy
+# ─────────────────────────────────────────────────────────
+
+services:
+  traefik:
+    image: ghcr.io/traefik/traefik:3
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+      - --entryPoints.websecure.address=:443
+      - --serversTransport.insecureSkipVerify=true
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_certs:/letsencrypt
+    networks:
+      - proxy
+
+  forge-discord:
+    image: ghcr.io/ancsemi/forge-discord:latest
+    container_name: forge-discord
+    restart: unless-stopped
+    volumes:
+      - forge_discord_data:/data
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - SERVER_NAME=${SERVER_NAME}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - TURN_URL=turn:${DOMAIN}:3478
+      - TURN_SECRET=${TURN_SECRET}
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.forge-discord.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.forge-discord.entrypoints=websecure
+      - traefik.http.routers.forge-discord.tls.certresolver=letsencrypt
+      - traefik.http.services.forge-discord.loadbalancer.server.port=3000
+      - traefik.http.services.forge-discord.loadbalancer.server.scheme=https
+      - traefik.http.routers.forge-discord.service=forge-discord
+
+  coturn:
+    image: ghcr.io/coturn/coturn:4.9
+    container_name: coturn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --tls-listening-port=5349
+      - --realm=${DOMAIN}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --min-port=49152
+      - --max-port=65535
+      # Every signed-in Forge Discord member is given a login for this relay, and it
+      # runs on the host's own network. Without these lines a member could use
+      # it to reach this machine, the rest of your home or office network, or
+      # a cloud provider's internal addresses. A relay only ever needs to
+      # reach people out on the internet.
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+volumes:
+  forge_discord_data:
+  traefik_certs:
+
+networks:
+  proxy:
