@@ -1,0 +1,12 @@
+{
+  "host": "community.forge-discord-app.com",
+  "state": "down",
+  "code": "unreachable",
+  "message": "The community server can't be reached right now.",
+  "since": "2026-11-29T00:11:05.818Z",
+  "checkedAt": "2026-12-12T03:02:05.831Z",
+  "certificateExpires": null,
+  "certificateIssuer": null,
+  "streak": 29,
+  "alerted": "online"
+}
